@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    container_name: iam_postgres
+    environment:
+      POSTGRES_DB: iam_db
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - iam-network
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:22.0.5
+    container_name: iam_keycloak
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HOSTNAME_URL: http://localhost:8080
+    command: start-dev
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    networks:
+      - iam-network
+
+  backend:
+    build: ../backend
+    container_name: iam_backend
+    environment:
+      PORT: 5000
+      DB_HOST: postgres
+      DB_USER: admin
+      DB_PASS: password
+      DB_NAME: iam_db
+      KEYCLOAK_REALM: MyRealm
+      KEYCLOAK_AUTH_SERVER_URL: http://keycloak:8080
+      KEYCLOAK_CLIENT_ID: my-client
+      KEYCLOAK_SECRET: my-secret
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - keycloak
+    networks:
+      - iam-network
+
+  frontend:
+    build: ../frontend
+    container_name: iam_frontend
+    ports:
+      - "3000:5173" # Vite default port is 5173
+    depends_on:
+      - backend
+    networks:
+      - iam-network
+
+networks:
+  iam-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
